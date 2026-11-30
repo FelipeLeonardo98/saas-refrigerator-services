@@ -172,7 +172,16 @@ function seed(){
     tagline:'Soluções Inteligentes em Climatização e Eficiência Energética',
     city:'Praia Grande', region:'Litoral Sul — SP' };
 
-  return { v:1, tenant, customers, equipment, leads, quotes, serviceOrders, reminders };
+  // FAQ — perguntas frequentes editáveis pelo fornecedor
+  const faq = [
+    { id:uid('faq'), tenantId, order:1, question:'Qual a diferença entre Split e Multi Split?', answer:'O Split comum tem uma unidade interna e uma externa. O Multi Split permite ligar várias unidades internas (até 5) em uma única externa — ideal para ambientes comerciais ou residências com vários cômodos.', active:true, createdAt:nowISO() },
+    { id:uid('faq'), tenantId, order:2, question:'Como escolher a capacidade (BTU) certa?', answer:'A capacidade depende do tamanho do ambiente, quantidade de pessoas, eletrônicos e exposição ao sol. Use nossa calculadora de BTU na página de pré-orçamento para ter uma estimativa. No litoral, recomendamos adicionar uma margem de 10-15% pela umidade.', active:true, createdAt:nowISO() },
+    { id:uid('faq'), tenantId, order:3, question:'De quanto em quanto tempo devo fazer manutenção?', answer:'Recomendamos a cada 90 a 120 dias. No litoral sul de SP, a maresia acelera a corrosão e acúmulo de salitre, então o intervalo menor é mais seguro para manter a eficiência e vida útil do equipamento.', active:true, createdAt:nowISO() },
+    { id:uid('faq'), tenantId, order:4, question:'O que é Inverter e por que é mais econômico?', answer:'A tecnologia Inverter ajusta a velocidade do compressor de acordo com a necessidade, em vez de ligar e desligar constantemente. Isso reduz o consumo de energia em até 40% e mantém a temperatura mais estável.', active:true, createdAt:nowISO() },
+    { id:uid('faq'), tenantId, order:5, question:'A instalação inclui o que?', answer:'Inclui: fixação das unidades interna e externa, interligação frigorígena (tubulação de cobre), carga de gás refrigerante, instalação elétrica dedicada, furo na parede e suportes. Tubulação extra além de 3 metros é cobrada à parte.', active:true, createdAt:nowISO() },
+  ];
+
+  return { v:1, tenant, customers, equipment, leads, quotes, serviceOrders, reminders, faq };
 }
 
 /* ============================================================
@@ -190,15 +199,17 @@ const toSnake = o => { const r={}; for(const k in o) r[k.replace(/[A-Z]/g,m=>'_'
 const toCamel = o => { const r={}; for(const k in o) r[k.replace(/_([a-z])/g,(_,c)=>c.toUpperCase())]=o[k]; return r; };
 
 // chave no estado : nome da tabela, em ordem segura de FK
-const TABLES = [['customers','customers'],['sites','sites'],['equipment','equipment'],['leads','leads'],['quotes','quotes'],['serviceOrders','service_orders'],['reminders','reminders']];
+const TABLES = [['customers','customers'],['sites','sites'],['equipment','equipment'],['leads','leads'],['quotes','quotes'],['serviceOrders','service_orders'],['reminders','reminders'],['faq','faq']];
 const rowOf = o => { const c={...o}; delete c.items; delete c.media; return toSnake(c); };
-const EMPTY = {tenant:null,customers:[],sites:[],equipment:[],leads:[],quotes:[],serviceOrders:[],reminders:[]};
+const EMPTY = {tenant:null,customers:[],sites:[],equipment:[],leads:[],quotes:[],serviceOrders:[],reminders:[],faq:[]};
 
 async function loadAll(){
-  const names=['tenants','customers','sites','equipment','leads','quotes','quote_line_items','service_orders','reminders','media'];
+  const names=['tenants','customers','sites','equipment','leads','quotes','quote_line_items','service_orders','reminders','media','faq'];
   const res = await Promise.all(names.map(n=>sb.from(n).select('*')));
-  const bad = res.find(r=>r.error); if(bad) throw bad.error;
-  const [tenants,customers,sites,equipment,leads,quotes,lineItems,serviceOrders,reminders,media] = res.map(r=>r.data);
+  // tolera tabelas que ainda não existem (ex: faq), mas falha em erros inesperados nas core
+  const coreRes = res.slice(0,10); const bad = coreRes.find(r=>r.error); if(bad) throw bad.error;
+  const [tenants,customers,sites,equipment,leads,quotes,lineItems,serviceOrders,reminders,media] = coreRes.map(r=>r.data);
+  const faq = res[10]?.data || [];
   const tenant = tenants[0] ? toCamel(tenants[0]) : {id:'eco',name:'EcoTherm'};
   TENANT_ID = tenant.id;
   const mediaBy={}; media.forEach(m=>{ (mediaBy[m.owner_id]=mediaBy[m.owner_id]||[]).push({id:m.id,kind:m.kind,url:m.url}); });
@@ -212,6 +223,7 @@ async function loadAll(){
     quotes: quotes.map(q=>{ const c=toCamel(q); c.items=itemsBy[q.id]||[]; return c; }),
     serviceOrders: serviceOrders.map(toCamel),
     reminders: reminders.map(toCamel),
+    faq: (faq||[]).map(toCamel),
   };
 }
 
@@ -322,6 +334,11 @@ const PATHS = {
   logout:'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
   search:'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3', alert:'M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
   menu:'M3 6h18M3 12h18M3 18h18', x:'M18 6 6 18M6 6l12 12',
+  help:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9 9a3 3 0 0 1 6 0c0 2-3 3-3 3M12 17h.01',
+  edit:'M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7M18.5 2.5a2.1 2.1 0 1 1 3 3L12 15l-4 1 1-4z',
+  trash:'M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
+  save:'M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2zM17 21v-8H7v8M7 3v5h8',
+  clipboard:'M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z',
 };
 function Ic({n,className='w-4 h-4',stroke=2}){ const d=PATHS[n]||''; return (
   <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round">
@@ -333,25 +350,8 @@ function Ic({n,className='w-4 h-4',stroke=2}){ const d=PATHS[n]||''; return (
    ============================================================ */
 function Logo({ size=40, light=false, showText=true }){
   return (
-    <div className="flex items-center gap-2.5 select-none">
-      <svg width={size} height={size} viewBox="0 0 48 48" aria-label="EcoTherm">
-        <defs>
-          <linearGradient id="egrad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#5BC236"/><stop offset=".55" stopColor="#29ABE2"/><stop offset="1" stopColor="#1C75BC"/>
-          </linearGradient>
-        </defs>
-        <circle cx="24" cy="24" r="22" fill="url(#egrad)"/>
-        {/* termômetro */}
-        <rect x="21.4" y="12" width="5.2" height="19" rx="2.6" fill="#fff"/>
-        <circle cx="24" cy="33" r="5.2" fill="#fff"/>
-        <rect x="22.7" y="20" width="2.6" height="11.5" rx="1.3" fill="#5BC236"/>
-        <circle cx="24" cy="33" r="3" fill="#5BC236"/>
-        {/* floco */}
-        <g stroke="#fff" strokeWidth="1.5" strokeLinecap="round" opacity=".95">
-          <line x1="34" y1="11" x2="34" y2="20"/><line x1="29.6" y1="15.5" x2="38.4" y2="15.5"/>
-          <line x1="31" y1="12.5" x2="37" y2="18.5"/><line x1="37" y1="12.5" x2="31" y2="18.5"/>
-        </g>
-      </svg>
+    <div className="flex items-center gap-1 select-none">
+      <img src="logo-ecotherm.jpg" alt="EcoTherm" style={{height:size, width:'auto'}} className="object-contain"/>
       {showText && (
         <div className="leading-none">
           <div className="font-extrabold text-xl tracking-tight">
@@ -405,7 +405,7 @@ const LEAD_STATUS = {
    LADO CLIENTE (público)
    ============================================================ */
 function ClientSite({ goProvider }){
-  const [view,setView] = useState('home'); // home | form | done | track
+  const [view,setView] = useState('home'); // home | form | done | track | faq
   const [lastProtocol,setLastProtocol] = useState(null);
 
   return (
@@ -414,16 +414,18 @@ function ClientSite({ goProvider }){
         <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
           <button onClick={()=>setView('home')}><Logo/></button>
           <div className="flex items-center gap-2">
+            <Btn variant="ghost" className="hidden sm:inline-flex" onClick={()=>setView('faq')}><span className="inline-flex items-center gap-1.5"><Ic n="help"/>Guia</span></Btn>
             <Btn variant="ghost" className="hidden sm:inline-flex" onClick={()=>setView('track')}>Acompanhar pedido</Btn>
             <Btn variant="outline" onClick={goProvider}><span className="inline-flex items-center gap-1.5"><Ic n="user"/><span className="hidden sm:inline">Área do prestador</span><span className="sm:hidden">Prestador</span></span></Btn>
           </div>
         </div>
       </header>
 
-      {view==='home' && <ClientHome onStart={()=>setView('form')} onTrack={()=>setView('track')}/>}
+      {view==='home' && <ClientHome onStart={()=>setView('form')} onTrack={()=>setView('track')} onFaq={()=>setView('faq')}/>}
       {view==='form' && <QuoteForm onDone={(protocol)=>{setLastProtocol(protocol);setView('done');}} onCancel={()=>setView('home')}/>}
       {view==='done' && <QuoteDone protocol={lastProtocol} onTrack={()=>setView('track')} onHome={()=>setView('home')}/>}
       {view==='track' && <TrackOrder initial={lastProtocol} onHome={()=>setView('home')}/>}
+      {view==='faq' && <FaqPage onStart={()=>setView('form')}/>}
 
       <footer className="max-w-5xl mx-auto px-4 py-10 text-center text-xs text-slate-400">
         EcoTherm — Praia Grande, Litoral Sul SP · PoC demonstrativo
@@ -432,7 +434,7 @@ function ClientSite({ goProvider }){
   );
 }
 
-function ClientHome({onStart,onTrack}){
+function ClientHome({onStart,onTrack,onFaq}){
   return (
     <div>
       <section className="brand-gradient text-white">
@@ -451,9 +453,9 @@ function ClientHome({onStart,onTrack}){
       <section className="max-w-5xl mx-auto px-4 py-12 grid md:grid-cols-3 gap-5">
         {[['snow','Instalação','Dimensionamento de BTU e instalação completa, com infra e carga de gás.'],
           ['wrench','Manutenção','Limpeza, higienização e revisão preventiva — essencial no litoral, pela maresia.'],
-          ['spark','Eficiência','Recomendações para gastar menos energia mantendo o conforto.']].map(([ic,t,d])=>(
-          <Card key={t} className="p-6">
-            <div className="w-11 h-11 rounded-xl brand-gradient text-white flex items-center justify-center"><Ic n={ic} className="w-5 h-5"/></div>
+          ['help','Guia de Equipamentos','Não sabe qual ar-condicionado escolher? Veja nosso guia completo com perguntas frequentes.']].map(([ic,t,d])=>(
+          <Card key={t} className={"p-6"+(ic==='help'?' cursor-pointer hover:shadow-lg transition':'')} onClick={ic==='help'?onFaq:undefined}>
+            <div className="w-11 h-11 rounded-xl bg-aqua-700 text-white flex items-center justify-center"><Ic n={ic} className="w-5 h-5"/></div>
             <h3 className="font-bold mt-4">{t}</h3>
             <p className="text-sm text-slate-500 mt-1.5">{d}</p>
           </Card>
@@ -516,7 +518,7 @@ function QuoteForm({onDone,onCancel}){
             {[['instalacao','snow','Instalação'],['manutencao','wrench','Manutenção'],['outros','spark','Outros']].map(([v,ic,t])=>(
               <button key={v} onClick={()=>setServiceType(v)}
                 className={"p-5 rounded-2xl border-2 text-left transition "+(serviceType===v?'border-aqua-500 bg-aqua-100/50':'border-slate-200 hover:border-aqua-300')}>
-                <div className="w-10 h-10 rounded-xl brand-gradient text-white flex items-center justify-center"><Ic n={ic} className="w-5 h-5"/></div>
+                <div className="w-10 h-10 rounded-xl bg-aqua-700 text-white flex items-center justify-center"><Ic n={ic} className="w-5 h-5"/></div>
                 <div className="font-bold mt-3">{t}</div>
               </button>
             ))}
@@ -614,7 +616,7 @@ function QuoteForm({onDone,onCancel}){
 function QuoteDone({protocol,onTrack,onHome}){
   return (
     <div className="max-w-xl mx-auto px-4 py-16 text-center">
-      <div className="w-16 h-16 rounded-2xl brand-gradient text-white flex items-center justify-center mx-auto"><Ic n="check" className="w-8 h-8"/></div>
+      <div className="w-16 h-16 rounded-2xl bg-aqua-700 text-white flex items-center justify-center mx-auto"><Ic n="check" className="w-8 h-8"/></div>
       <h2 className="text-2xl font-extrabold mt-5">Pedido enviado!</h2>
       <p className="text-slate-500 mt-2">Enviamos uma confirmação por e-mail/WhatsApp <span className="text-slate-400">(simulado neste PoC)</span>. A EcoTherm entrará em contato em breve.</p>
       <div className="mt-6 p-5 rounded-2xl bg-aqua-100/60 border border-aqua-300/40">
@@ -663,7 +665,7 @@ function TrackOrder({initial,onHome}){
               return (
                 <div key={s} className="flex items-start gap-3">
                   <div className="flex flex-col items-center">
-                    <div className={"w-7 h-7 rounded-full flex items-center justify-center text-white "+(done?'brand-gradient':'bg-slate-200')}>{done?<Ic n="check" className="w-4 h-4"/>:<span className="text-xs">{i+1}</span>}</div>
+                    <div className={"w-7 h-7 rounded-full flex items-center justify-center text-white "+(done?'bg-aqua-700':'bg-slate-200')}>{done?<Ic n="check" className="w-4 h-4"/>:<span className="text-xs">{i+1}</span>}</div>
                     {i<steps.length-1 && <div className="w-0.5 h-8" style={{background: done?'#29ABE2':'#e2e8f0'}}/>}
                   </div>
                   <div className={"pt-0.5 "+(current?'font-bold':'')}>{LEAD_STATUS[s].label}</div>
@@ -691,6 +693,7 @@ function ProviderApp({ goClient }){
     ['dashboard','home','Início'],
     ['leads','inbox','Leads'],
     ['customers','users','Clientes'],
+    ['faq','help','Guia / FAQ'],
     ['askai','spark','Ask to AI'],
   ];
 
@@ -731,9 +734,12 @@ function ProviderApp({ goClient }){
           {page==='dashboard' && <Dashboard open={open}/>}
           {page==='leads' && !ctx && <LeadsList open={open}/>}
           {page==='leads' && ctx?.leadId && <LeadDetail leadId={ctx.leadId} open={open}/>}
+          {page==='newlead' && <ManualLeadForm open={open}/>}
+          {page==='newservice' && <ManualServiceForm open={open}/>}
           {page==='quote' && <QuoteBuilder leadId={ctx.leadId} open={open}/>}
           {page==='customers' && !ctx && <CustomersList open={open}/>}
           {page==='customers' && ctx?.customerId && <CustomerChart customerId={ctx.customerId} open={open}/>}
+          {page==='faq' && <FaqManager open={open}/>}
           {page==='askai' && <AskAI/>}
         </div>
       </main>
@@ -775,8 +781,12 @@ function Dashboard({open}){
   ];
   return (
     <div>
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div><h1 className="text-2xl font-extrabold">Olá, EcoTherm 👋</h1><p className="text-slate-500 text-sm">Resumo da sua operação em Praia Grande.</p></div>
+        <div className="flex items-center gap-2">
+          <Btn variant="outline" onClick={()=>open('newlead')}><span className="inline-flex items-center gap-1.5"><Ic n="plus"/>Lead manual</span></Btn>
+          <Btn variant="outline" onClick={()=>open('newservice')}><span className="inline-flex items-center gap-1.5"><Ic n="clipboard"/>Atendimento</span></Btn>
+        </div>
       </div>
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
         {kpis.map(([t,v,ic,tone])=>(
@@ -860,7 +870,7 @@ function LeadsList({open}){
       <h1 className="text-2xl font-extrabold">Leads & Oportunidades</h1>
       <div className="flex gap-2 mt-4 flex-wrap">
         {['todos','novo','qualificado','orcamento_enviado','aprovado','recusado'].map(f=>(
-          <button key={f} onClick={()=>setFilter(f)} className={"px-3 py-1.5 rounded-lg text-sm font-medium "+(filter===f?'brand-gradient text-white':'bg-white text-slate-600 border border-slate-200')}>
+          <button key={f} onClick={()=>setFilter(f)} className={"px-3 py-1.5 rounded-lg text-sm font-medium "+(filter===f?'bg-aqua-700 text-white':'bg-white text-slate-600 border border-slate-200')}>
             {f==='todos'?'Todos':LEAD_STATUS[f].label}
           </button>
         ))}
@@ -1090,7 +1100,7 @@ function CustomersList({open}){
           <button key={c.id} onClick={()=>open('customers',{customerId:c.id})} className="text-left">
             <Card className="p-5 hover:shadow-lg transition">
               <div className="flex items-center justify-between">
-                <div className="w-10 h-10 rounded-xl brand-gradient text-white flex items-center justify-center font-bold">{c.name[0]}</div>
+                <div className="w-10 h-10 rounded-xl bg-aqua-700 text-white flex items-center justify-center font-bold">{c.name[0]}</div>
                 <Badge tone={c.type==='PJ'?'violet':'slate'}>{c.type}</Badge>
               </div>
               <div className="font-bold mt-3">{c.name}</div>
@@ -1118,7 +1128,7 @@ function CustomerChart({customerId,open}){
     <div>
       <Btn variant="ghost" onClick={()=>open('customers')}><span className="inline-flex items-center gap-1.5"><Ic n="back"/>Clientes</span></Btn>
       <div className="flex items-center gap-4 mt-3">
-        <div className="w-14 h-14 rounded-2xl brand-gradient text-white flex items-center justify-center text-2xl font-extrabold">{c.name[0]}</div>
+        <div className="w-14 h-14 rounded-2xl bg-aqua-700 text-white flex items-center justify-center text-2xl font-extrabold">{c.name[0]}</div>
         <div>
           <h1 className="text-2xl font-extrabold">{c.name}</h1>
           <div className="text-sm text-slate-500 flex items-center gap-3">
@@ -1254,6 +1264,305 @@ function ConcludeModal({order,customer,onClose}){
           <Btn variant="outline" onClick={onClose}>Cancelar</Btn>
           <Btn onClick={finish}><span className="inline-flex items-center gap-2"><Ic n="check"/>Concluir</span></Btn>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================
+   FAQ — página pública + gerenciamento do prestador
+   ============================================================ */
+function FaqPage({onStart}){
+  const { db } = useStore();
+  const faqs = (db.faq||[]).filter(f=>f.active).sort((a,b)=>(a.order||0)-(b.order||0));
+  const [openId,setOpenId] = useState(null);
+
+  return (
+    <div>
+      {/* Header com imagem */}
+      <section className="relative overflow-hidden" style={{minHeight:220}}>
+        <img src="faq-header.jpg" alt="" className="absolute inset-0 w-full h-full object-cover"/>
+        <div className="absolute inset-0" style={{background:'linear-gradient(135deg, rgba(28,117,188,0.85) 0%, rgba(41,171,226,0.75) 50%, rgba(91,194,54,0.65) 100%)'}}/>
+        <div className="relative max-w-5xl mx-auto px-4 py-14 md:py-16 text-white">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 text-sm font-medium mb-4">
+            <Ic n="help" className="w-4 h-4"/> Guia de Equipamentos
+          </div>
+          <h1 className="text-3xl md:text-4xl font-extrabold leading-tight max-w-2xl">Qual ar-condicionado é ideal para você?</h1>
+          <p className="mt-3 text-white/90 text-lg max-w-xl">Entenda as diferenças entre os tipos de equipamento, capacidade (BTU), tecnologias e manutenção para fazer a escolha certa.</p>
+        </div>
+      </section>
+
+      {/* Perguntas */}
+      <section className="max-w-3xl mx-auto px-4 py-10">
+        <div className="space-y-3">
+          {faqs.length===0 && <div className="text-center text-slate-400 py-10">Nenhuma pergunta cadastrada ainda.</div>}
+          {faqs.map(f=>(
+            <div key={f.id} className="bg-white rounded-2xl shadow-card overflow-hidden">
+              <button onClick={()=>setOpenId(openId===f.id?null:f.id)} className="w-full flex items-center justify-between p-5 text-left">
+                <span className="font-semibold text-sm pr-4">{f.question}</span>
+                <Ic n={openId===f.id?'x':'plus'} className="w-5 h-5 text-aqua-700 flex-shrink-0"/>
+              </button>
+              {openId===f.id && (
+                <div className="px-5 pb-5 -mt-1">
+                  <div className="text-sm text-slate-600 leading-relaxed whitespace-pre-line">{f.answer}</div>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-10 text-center">
+          <p className="text-slate-500 text-sm mb-4">Não encontrou o que procura? Solicite um pré-orçamento e a gente te ajuda.</p>
+          <Btn onClick={onStart}><span className="inline-flex items-center gap-2"><Ic n="plus"/>Solicitar pré-orçamento</span></Btn>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function FaqManager({open}){
+  const { db, mutate, toast } = useStore();
+  const faqs = (db.faq||[]).sort((a,b)=>(a.order||0)-(b.order||0));
+  const [editing,setEditing] = useState(null); // null | faq item being edited
+  const [form,setForm] = useState({question:'',answer:'',active:true});
+
+  const startNew = () => { setForm({question:'',answer:'',active:true}); setEditing('new'); };
+  const startEdit = (f) => { setForm({question:f.question,answer:f.answer,active:f.active}); setEditing(f.id); };
+  const cancel = () => { setEditing(null); };
+
+  const save = () => {
+    if(!form.question.trim() || !form.answer.trim()){ toast('Preencha pergunta e resposta.','warn'); return; }
+    mutate(d=>{
+      if(editing==='new'){
+        const maxOrder = (d.faq||[]).reduce((m,f)=>Math.max(m,f.order||0),0);
+        d.faq.push({ id:uid('faq'), tenantId:TENANT_ID, order:maxOrder+1, question:form.question.trim(), answer:form.answer.trim(), active:form.active, createdAt:nowISO() });
+      } else {
+        const f = d.faq.find(x=>x.id===editing);
+        if(f){ f.question=form.question.trim(); f.answer=form.answer.trim(); f.active=form.active; }
+      }
+      return d;
+    });
+    toast(editing==='new'?'Pergunta adicionada.':'Pergunta atualizada.');
+    setEditing(null);
+  };
+
+  const remove = (id) => {
+    if(!confirm('Remover esta pergunta?')) return;
+    mutate(d=>{ d.faq = d.faq.filter(f=>f.id!==id); return d; });
+    toast('Pergunta removida.');
+  };
+
+  return (
+    <div>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-extrabold">Guia / FAQ</h1>
+          <p className="text-slate-500 text-sm">Gerencie as perguntas frequentes do site público. Seus clientes veem essas informações.</p>
+        </div>
+        <Btn onClick={startNew}><span className="inline-flex items-center gap-1.5"><Ic n="plus"/>Nova pergunta</span></Btn>
+      </div>
+
+      {editing && (
+        <Card className="p-5 mt-5 border-2 border-aqua-300">
+          <div className="font-bold mb-3">{editing==='new'?'Nova pergunta':'Editar pergunta'}</div>
+          <div className="space-y-3">
+            <Field label="Pergunta"><Input value={form.question} onChange={e=>setForm({...form,question:e.target.value})} placeholder="Ex: Qual a diferença entre Split e Inverter?"/></Field>
+            <Field label="Resposta"><Textarea rows={4} value={form.answer} onChange={e=>setForm({...form,answer:e.target.value})} placeholder="Escreva a resposta completa..."/></Field>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.active} onChange={e=>setForm({...form,active:e.target.checked})}/> Visível no site</label>
+          </div>
+          <div className="flex gap-2 mt-4">
+            <Btn onClick={save}><span className="inline-flex items-center gap-1.5"><Ic n="save"/>Salvar</span></Btn>
+            <Btn variant="ghost" onClick={cancel}>Cancelar</Btn>
+          </div>
+        </Card>
+      )}
+
+      <div className="space-y-2 mt-5">
+        {faqs.length===0 && <div className="text-sm text-slate-400 text-center py-8">Nenhuma pergunta cadastrada.</div>}
+        {faqs.map(f=>(
+          <Card key={f.id} className={"p-4 "+(f.active?'':'opacity-50')}>
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex-1 min-w-0">
+                <div className="font-semibold text-sm">{f.question}</div>
+                <div className="text-xs text-slate-500 mt-1 line-clamp-2">{f.answer}</div>
+              </div>
+              <div className="flex items-center gap-1 flex-shrink-0">
+                {!f.active && <Badge tone="slate">Oculta</Badge>}
+                <button onClick={()=>startEdit(f)} className="p-1.5 rounded-lg text-slate-400 hover:text-aqua-700 hover:bg-aqua-100"><Ic n="edit" className="w-4 h-4"/></button>
+                <button onClick={()=>remove(f.id)} className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50"><Ic n="trash" className="w-4 h-4"/></button>
+              </div>
+            </div>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================
+   CADASTRO MANUAL — Lead + Atendimento (boca-a-boca)
+   ============================================================ */
+function ManualLeadForm({open}){
+  const { mutate, toast } = useStore();
+  const [form,setForm] = useState({
+    name:'', type:'PF', email:'', phone:'', serviceType:'instalacao',
+    notes:'', areaM2:'', people:'', electronics:'', sunExposure:'manha',
+  });
+
+  const submit = () => {
+    if(!form.name.trim()){ toast('Informe o nome do cliente.','warn'); return; }
+    const protocol = 'ECO-' + Math.random().toString(36).slice(2,6).toUpperCase();
+    const isInst = form.serviceType==='instalacao';
+    const btu = isInst ? estimarBTU({areaM2:+form.areaM2||0,people:+form.people||0,electronics:+form.electronics||0,sunExposure:form.sunExposure}) : null;
+    const lead = {
+      id:uid('lead'), tenantId:TENANT_ID, protocol, customerId:null,
+      snapshotName:form.name.trim(), snapshotEmail:form.email.trim(), snapshotPhone:form.phone.trim(), snapshotType:form.type,
+      serviceType:form.serviceType,
+      environment: isInst
+        ? { areaM2:+form.areaM2||0, people:+form.people||0, electronics:+form.electronics||0, sunExposure:form.sunExposure, notes:form.notes }
+        : { notes:form.notes },
+      estimatedBtu: btu? btu.btu : null, media:[], status:'novo', createdAt:nowISO(),
+    };
+    mutate(d=>{ d.leads.unshift(lead); return d; });
+    toast('Lead cadastrado: '+protocol);
+    open('leads',{leadId:lead.id});
+  };
+
+  return (
+    <div className="max-w-2xl">
+      <Btn variant="ghost" onClick={()=>open('leads')}><span className="inline-flex items-center gap-1.5"><Ic n="back"/>Leads</span></Btn>
+      <h1 className="text-2xl font-extrabold mt-3">Cadastrar Lead Manual</h1>
+      <p className="text-slate-500 text-sm">Para atendimentos por indicação ou boca-a-boca. Preencha os dados que tiver.</p>
+
+      <Card className="p-5 mt-5">
+        <div className="grid sm:grid-cols-2 gap-4">
+          <Field label="Nome do cliente *"><Input value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="Nome completo ou empresa"/></Field>
+          <Field label="Tipo">
+            <Select value={form.type} onChange={e=>setForm({...form,type:e.target.value})}>
+              <option value="PF">Pessoa Física</option><option value="PJ">Pessoa Jurídica</option>
+            </Select>
+          </Field>
+          <Field label="Telefone"><Input value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})} placeholder="(13) 99999-0000"/></Field>
+          <Field label="E-mail"><Input type="email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})} placeholder="email@exemplo.com"/></Field>
+          <Field label="Tipo de serviço">
+            <Select value={form.serviceType} onChange={e=>setForm({...form,serviceType:e.target.value})}>
+              <option value="instalacao">Instalação</option><option value="manutencao">Manutenção</option><option value="outros">Outros</option>
+            </Select>
+          </Field>
+        </div>
+
+        {form.serviceType==='instalacao' && (
+          <div className="grid sm:grid-cols-2 gap-4 mt-4 pt-4 border-t border-slate-100">
+            <Field label="Área (m²)"><Input type="number" value={form.areaM2} onChange={e=>setForm({...form,areaM2:e.target.value})} placeholder="ex: 20"/></Field>
+            <Field label="Pessoas"><Input type="number" value={form.people} onChange={e=>setForm({...form,people:e.target.value})} placeholder="ex: 4"/></Field>
+            <Field label="Eletrônicos"><Input type="number" value={form.electronics} onChange={e=>setForm({...form,electronics:e.target.value})} placeholder="ex: 2"/></Field>
+            <Field label="Exposição ao sol">
+              <Select value={form.sunExposure} onChange={e=>setForm({...form,sunExposure:e.target.value})}>
+                <option value="manha">Sol da manhã / sombra</option><option value="tarde">Sol da tarde</option>
+              </Select>
+            </Field>
+          </div>
+        )}
+
+        <div className="mt-4">
+          <Field label="Observações"><Textarea rows={3} value={form.notes} onChange={e=>setForm({...form,notes:e.target.value})} placeholder="Detalhes do atendimento, como chegou o contato..."/></Field>
+        </div>
+      </Card>
+
+      <div className="flex justify-end gap-2 mt-4">
+        <Btn variant="outline" onClick={()=>open('leads')}>Cancelar</Btn>
+        <Btn onClick={submit}><span className="inline-flex items-center gap-2"><Ic n="save"/>Cadastrar lead</span></Btn>
+      </div>
+    </div>
+  );
+}
+
+function ManualServiceForm({open}){
+  const { db, mutate, toast } = useStore();
+  const [form,setForm] = useState({
+    customerId:'', serviceType:'manutencao', scheduledFor:'', amount:'', notes:'',
+    eqBrand:'', eqModel:'', eqBtu:'', eqType:'split', intervalDays:'120',
+    concluded:false,
+  });
+
+  const submit = () => {
+    if(!form.customerId){ toast('Selecione um cliente.','warn'); return; }
+    mutate(d=>{
+      const eqId = uid('eq');
+      // cria equipamento se tiver dados
+      if(form.eqBrand.trim()){
+        d.equipment.push({
+          id:eqId, tenantId:TENANT_ID, customerId:form.customerId, siteId:null,
+          brand:form.eqBrand.trim(), model:form.eqModel.trim(), btu:+form.eqBtu||0, type:form.eqType,
+          installedAt: form.concluded? nowISO() : null,
+          warrantyUntil: form.concluded? addDays(nowISO(),365) : null,
+          lastMaintenanceAt: form.concluded? nowISO() : null,
+          maintenanceIntervalDays: +form.intervalDays||120, status:'ativo',
+        });
+      }
+      const os = {
+        id:uid('os'), tenantId:TENANT_ID, customerId:form.customerId, quoteId:null,
+        equipmentId: form.eqBrand.trim() ? eqId : null,
+        serviceType:form.serviceType, status: form.concluded? 'concluido':'agendado',
+        scheduledFor: form.scheduledFor || nowISO(),
+        completedAt: form.concluded? nowISO() : null,
+        amount: +form.amount||0, notes:form.notes,
+        reminderEnabled:false, reminderLeadDays:7, reminderChannel:'email',
+      };
+      d.serviceOrders.push(os);
+      return d;
+    });
+    toast('Atendimento registrado.');
+    open('customers',{customerId:form.customerId});
+  };
+
+  return (
+    <div className="max-w-2xl">
+      <Btn variant="ghost" onClick={()=>open('dashboard')}><span className="inline-flex items-center gap-1.5"><Ic n="back"/>Voltar</span></Btn>
+      <h1 className="text-2xl font-extrabold mt-3">Registrar Atendimento</h1>
+      <p className="text-slate-500 text-sm">Para serviços já feitos ou agendados por telefone / indicação.</p>
+
+      <Card className="p-5 mt-5">
+        <div className="grid sm:grid-cols-2 gap-4">
+          <Field label="Cliente *">
+            <Select value={form.customerId} onChange={e=>setForm({...form,customerId:e.target.value})}>
+              <option value="">Selecione...</option>
+              {db.customers.map(c=><option key={c.id} value={c.id}>{c.name} ({c.type})</option>)}
+            </Select>
+          </Field>
+          <Field label="Tipo de serviço">
+            <Select value={form.serviceType} onChange={e=>setForm({...form,serviceType:e.target.value})}>
+              <option value="instalacao">Instalação</option><option value="manutencao">Manutenção</option><option value="outros">Outros</option>
+            </Select>
+          </Field>
+          <Field label="Data agendada/realizada"><Input type="date" value={form.scheduledFor} onChange={e=>setForm({...form,scheduledFor:e.target.value})}/></Field>
+          <Field label="Valor (R$)"><Input type="number" value={form.amount} onChange={e=>setForm({...form,amount:e.target.value})} placeholder="0"/></Field>
+        </div>
+
+        <div className="mt-4">
+          <Field label="Observações"><Textarea rows={2} value={form.notes} onChange={e=>setForm({...form,notes:e.target.value})} placeholder="Detalhes do serviço..."/></Field>
+        </div>
+
+        <div className="mt-4 pt-4 border-t border-slate-100">
+          <div className="text-xs font-semibold text-slate-400 uppercase mb-3">Equipamento (opcional)</div>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <Field label="Marca"><Input value={form.eqBrand} onChange={e=>setForm({...form,eqBrand:e.target.value})} placeholder="ex: Fujitsu"/></Field>
+            <Field label="Modelo"><Input value={form.eqModel} onChange={e=>setForm({...form,eqModel:e.target.value})} placeholder="ex: Inverter 12k"/></Field>
+            <Field label="BTU"><Input type="number" value={form.eqBtu} onChange={e=>setForm({...form,eqBtu:e.target.value})} placeholder="12000"/></Field>
+            <Field label="Tipo"><Select value={form.eqType} onChange={e=>setForm({...form,eqType:e.target.value})}><option>split</option><option>janela</option><option>cassete</option><option>multi</option></Select></Field>
+          </div>
+          <Field label="Intervalo de manutenção (dias)"><Input type="number" value={form.intervalDays} onChange={e=>setForm({...form,intervalDays:e.target.value})}/></Field>
+        </div>
+
+        <div className="mt-4 pt-4 border-t border-slate-100">
+          <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={form.concluded} onChange={e=>setForm({...form,concluded:e.target.checked})}/> Serviço já foi concluído</label>
+          <p className="text-xs text-slate-400 mt-1">Marque se o serviço já foi realizado. Caso contrário, ficará como agendado.</p>
+        </div>
+      </Card>
+
+      <div className="flex justify-end gap-2 mt-4">
+        <Btn variant="outline" onClick={()=>open('dashboard')}>Cancelar</Btn>
+        <Btn onClick={submit}><span className="inline-flex items-center gap-2"><Ic n="save"/>Registrar</span></Btn>
       </div>
     </div>
   );
