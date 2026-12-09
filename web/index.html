@@ -36,7 +36,8 @@
 </style>
 </head>
 <body>
-<div id="root"></div>
+<div id="root"><div style="min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:Inter,sans-serif;color:#94a3b8"><span style="animation:pulse 2s infinite">Iniciando EcoTherm…</span></div></div>
+<style>@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}</style>
 
 <script type="text/plain" id="appSource">
 const { useState, useEffect, useMemo, createContext, useContext } = React;
@@ -299,7 +300,10 @@ function StoreProvider({children}){
     </div>);
   if(db===null) return (
     <div className="min-h-screen flex items-center justify-center">
-      <div className="flex items-center gap-3 text-slate-400"><Logo size={34}/><span className="animate-pulse">Carregando…</span></div>
+      <div className="text-center text-slate-400">
+        <div className="flex items-center justify-center gap-3"><Logo size={34}/><span className="animate-pulse">Carregando…</span></div>
+        <p className="text-xs mt-4 opacity-60">Conectando ao banco de dados…</p>
+      </div>
     </div>);
 
   return <Store.Provider value={{db,mutate,toast,reset}}>
